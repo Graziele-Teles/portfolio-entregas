@@ -1,0 +1,776 @@
+-- TABELA CALENDÁRIO
+
+dCalendario = 
+ADDCOLUMNS(
+    CALENDAR(DATE(2017, 1, 1), DATE(2018, 12, 31)),
+    "Ano", YEAR([Date]),
+    "MesNum", MONTH([Date]),
+    "Mes", FORMAT([Date], "mmm", "pt-BR"),
+    "AnoMes", FORMAT([Date], "mmm/yy", "pt-BR"),
+    "AnoMesNum", YEAR([Date]) * 100 + MONTH ([Date])
+)
+
+-- COLUNA FAIXA DE ATRASO
+
+Faixa de atraso =
+SWITCH(
+    TRUE (),
+    fPedido[dias_vs_prazo] <= 0, "1. No prazo",
+    fPedido[dias_vs_prazo] <= 3, "2. Até 3 dias",
+    fPedido[dias_vs_prazo] <= 7, "3. De 4 a 7 dias",
+    "4. 8 dias ou mais"
+)
+
+-- MEDIDAS
+
+Pedidos = COUNTROWS(fPedido)
+
+Receita = SUM(fPedido[valor_itens])
+
+Pedidos Atrasados = SUM(fPedido[atrasado])
+
+%Atraso = DIVIDE([Pedidos Atrasados], [Pedidos])
+
+Nota Media = AVERAGE(fPedido[nota])
+
+%Avaliacao Ruim =
+DIVIDE(
+    CALCULATE([Pedidos], fPedido[nota] IN { 1, 2 }),
+    CALCULATE([Pedidos], fPedido[nota] IN { 1, 2, 3, 4, 5 })
+)
+
+Dias de Entrega = AVERAGE(fPedido[dias_entrega])
+
+%Atraso Ano Anterior =
+CALCULATE([% Atraso], SAMEPERIODLASTYEAR(dCalendario[Date]))
+
+Variacao Atraso pp =
+IF(
+    NOT ISBLANK([% Atraso Ano Anterior]),
+    ([% Atraso] - [% Atraso Ano Anterior]) * 100
+)
+
+Atrasos Acima da Media =
+VAR Media = CALCULATE([% Atraso], REMOVEFILTERS(dUF), REMOVEFILTERS(dVendedor))
+RETURN [Pedidos Atrasados] - [Pedidos] * Media
+
+%Atrasos Postados no Prazo =
+DIVIDE(
+    CALCULATE([Pedidos Atrasados], fPedido[postado_fora_prazo] = 0),
+    [Pedidos Atrasados]
+)
+
+%Atraso 2017 = CALCULATE(DIVIDE([Pedidos Atrasados],[Pedidos]), dCalendario[Ano] = 2017)
+
+%Atraso 2018 = CALCULATE(DIVIDE([Pedidos Atrasados],[Pedidos]), dCalendario[Ano] = 2018)
+
+HTML lateral detalhamento = 
+// =======================================================
+// 1. PÁGINA ATIVA (Altere para o nome da página atual)
+// =======================================================
+// Opções: "Resumo" | "Detalhamento"
+VAR PaginaAtiva = "Detalhamento"
+
+// =======================================================
+// 2. CORES E TEXTOS
+// =======================================================
+VAR CorFundoTopo    = "#0B3B36"
+VAR CorFundoBase    = "#06221F"
+VAR CorAtivo        = "#169C7B"
+VAR CorAtivoBorda   = "#24B491"
+VAR CorAtivoGlow    = "rgba(22, 156, 123, 0.28)"
+VAR CorLogoVerde    = "#2CC49B"
+VAR CorTextoAtivo   = "#FFFFFF"
+VAR CorTextoInativo = "#D1E5DF"
+VAR CorHoverBg      = "rgba(255, 255, 255, 0.06)"
+VAR CorOnda1        = "#0D4A43"
+VAR CorOnda2        = "#126359"
+
+VAR TituloMarca     = "Operação e Entregas"
+
+// =======================================================
+// 3. CLASSES ATIVAS POR BOTÃO
+// =======================================================
+VAR ClasseResumo       = IF( PaginaAtiva = "Resumo", "nav-btn active", "nav-btn" )
+VAR ClasseDetalhamento = IF( PaginaAtiva = "Detalhamento", "nav-btn active", "nav-btn" )
+
+// =======================================================
+// 4. HTML + CSS DA BARRA LATERAL COMPLETA
+// =======================================================
+RETURN
+"
+<style>
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: " & CorFundoBase & " !important;
+    overflow: hidden;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  .sidebar {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    width: 100%;
+    height: 100vh;
+    padding: 26px 16px;
+    background: linear-gradient(180deg, " & CorFundoTopo & " 0%, " & CorFundoBase & " 100%);
+    color: #FFFFFF;
+  }
+  /* Curvas decorativas no canto inferior esquerdo */
+  .sidebar-waves {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 170px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  /* Topo: Logo vazado + Título */
+  .sidebar-top {
+    position: relative;
+    z-index: 1;
+    padding: 0 2px;
+  }
+  .brand-logo {
+    width: 52px;
+    height: 52px;
+    color: " & CorLogoVerde & ";
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-bottom: 10px;
+  }
+  .brand-title {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.3px;
+    color: #FFFFFF;
+  }
+  /* Navegação centralizada com espaçamento maior entre os 2 botões */
+  .sidebar-nav {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 34px;
+    flex: 1;
+    padding: 36px 0 80px 0;
+  }
+  .nav-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 10px;
+    color: " & CorTextoInativo & ";
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+  }
+  .nav-btn:hover:not(.active) {
+    background: " & CorHoverBg & ";
+    color: #FFFFFF;
+  }
+  .nav-btn.active {
+    background: " & CorAtivo & ";
+    color: " & CorTextoAtivo & ";
+    font-weight: 600;
+    box-shadow: 0 6px 16px " & CorAtivoGlow & ";
+    border-color: " & CorAtivoBorda & ";
+  }
+  .nav-icon {
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .nav-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>
+
+<div class='sidebar'>
+  <!-- TOPO: LOGO E TÍTULO -->
+  <div class='sidebar-top'>
+    <div class='brand-logo'>
+      <svg width='44' height='44' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>
+        <path d='M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z'></path>
+        <polyline points='3.27 6.96 12 12.01 20.73 6.96'></polyline>
+        <line x1='12' y1='22.08' x2='12' y2='12'></line>
+      </svg>
+    </div>
+    <div class='brand-title'>" & TituloMarca & "</div>
+  </div>
+
+  <!-- NAVEGAÇÃO CENTRALIZADA -->
+  <div class='sidebar-nav'>
+    <div class='" & ClasseResumo & "'>
+      <div class='nav-icon'>
+        <svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'><path d='M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'></path><polyline points='9 22 9 12 15 12 15 22'></polyline></svg>
+      </div>
+      <span class='nav-label'>Resumo</span>
+    </div>
+
+    <div class='" & ClasseDetalhamento & "'>
+      <div class='nav-icon'>
+        <svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'><line x1='18' y1='20' x2='18' y2='10'></line><line x1='12' y1='20' x2='12' y2='4'></line><line x1='6' y1='20' x2='6' y2='14'></line></svg>
+      </div>
+      <span class='nav-label'>Detalhamento</span>
+    </div>
+  </div>
+
+  <!-- CURVAS INFERIORES -->
+  <svg class='sidebar-waves' viewBox='0 0 220 170' preserveAspectRatio='none'>
+    <path d='M0,65 C75,55 135,105 165,170 L0,170 Z' fill='" & CorOnda1 & "' opacity='0.75'></path>
+    <path d='M0,105 C55,95 95,130 115,170 L0,170 Z' fill='" & CorOnda2 & "' opacity='0.65'></path>
+  </svg>
+</div>
+"
+
+
+HTML lateral Resumo = 
+// =======================================================
+// 1. PÁGINA ATIVA (Altere para o nome da página atual)
+// =======================================================
+// Opções: "Resumo" | "Detalhamento"
+VAR PaginaAtiva = "Resumo"
+
+// =======================================================
+// 2. CORES E TEXTOS
+// =======================================================
+VAR CorFundoTopo    = "#0B3B36"
+VAR CorFundoBase    = "#06221F"
+VAR CorAtivo        = "#169C7B"
+VAR CorAtivoBorda   = "#24B491"
+VAR CorAtivoGlow    = "rgba(22, 156, 123, 0.28)"
+VAR CorLogoVerde    = "#2CC49B"
+VAR CorTextoAtivo   = "#FFFFFF"
+VAR CorTextoInativo = "#D1E5DF"
+VAR CorHoverBg      = "rgba(255, 255, 255, 0.06)"
+VAR CorOnda1        = "#0D4A43"
+VAR CorOnda2        = "#126359"
+
+VAR TituloMarca     = "Operação e Entregas"
+
+// =======================================================
+// 3. CLASSES ATIVAS POR BOTÃO
+// =======================================================
+VAR ClasseResumo       = IF( PaginaAtiva = "Resumo", "nav-btn active", "nav-btn" )
+VAR ClasseDetalhamento = IF( PaginaAtiva = "Detalhamento", "nav-btn active", "nav-btn" )
+
+// =======================================================
+// 4. HTML + CSS DA BARRA LATERAL COMPLETA
+// =======================================================
+RETURN
+"
+<style>
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: " & CorFundoBase & " !important;
+    overflow: hidden;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  .sidebar {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    width: 100%;
+    height: 100vh;
+    padding: 26px 16px;
+    background: linear-gradient(180deg, " & CorFundoTopo & " 0%, " & CorFundoBase & " 100%);
+    color: #FFFFFF;
+  }
+  /* Curvas decorativas no canto inferior esquerdo */
+  .sidebar-waves {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 170px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  /* Topo: Logo vazado + Título */
+  .sidebar-top {
+    position: relative;
+    z-index: 1;
+    padding: 0 2px;
+  }
+  .brand-logo {
+    width: 52px;
+    height: 52px;
+    color: " & CorLogoVerde & ";
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-bottom: 10px;
+  }
+  .brand-title {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.3px;
+    color: #FFFFFF;
+  }
+  /* Navegação centralizada com espaçamento maior entre os 2 botões */
+  .sidebar-nav {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 34px;
+    flex: 1;
+    padding: 36px 0 80px 0;
+  }
+  .nav-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 10px;
+    color: " & CorTextoInativo & ";
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+  }
+  .nav-btn:hover:not(.active) {
+    background: " & CorHoverBg & ";
+    color: #FFFFFF;
+  }
+  .nav-btn.active {
+    background: " & CorAtivo & ";
+    color: " & CorTextoAtivo & ";
+    font-weight: 600;
+    box-shadow: 0 6px 16px " & CorAtivoGlow & ";
+    border-color: " & CorAtivoBorda & ";
+  }
+  .nav-icon {
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .nav-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>
+
+<div class='sidebar'>
+  <!-- TOPO: LOGO E TÍTULO -->
+  <div class='sidebar-top'>
+    <div class='brand-logo'>
+      <svg width='44' height='44' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>
+        <path d='M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z'></path>
+        <polyline points='3.27 6.96 12 12.01 20.73 6.96'></polyline>
+        <line x1='12' y1='22.08' x2='12' y2='12'></line>
+      </svg>
+    </div>
+    <div class='brand-title'>" & TituloMarca & "</div>
+  </div>
+
+  <!-- NAVEGAÇÃO CENTRALIZADA -->
+  <div class='sidebar-nav'>
+    <div class='" & ClasseResumo & "'>
+      <div class='nav-icon'>
+        <svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'><path d='M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'></path><polyline points='9 22 9 12 15 12 15 22'></polyline></svg>
+      </div>
+      <span class='nav-label'>Resumo</span>
+    </div>
+
+    <div class='" & ClasseDetalhamento & "'>
+      <div class='nav-icon'>
+        <svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'><line x1='18' y1='20' x2='18' y2='10'></line><line x1='12' y1='20' x2='12' y2='4'></line><line x1='6' y1='20' x2='6' y2='14'></line></svg>
+      </div>
+      <span class='nav-label'>Detalhamento</span>
+    </div>
+  </div>
+
+  <!-- CURVAS INFERIORES -->
+  <svg class='sidebar-waves' viewBox='0 0 220 170' preserveAspectRatio='none'>
+    <path d='M0,65 C75,55 135,105 165,170 L0,170 Z' fill='" & CorOnda1 & "' opacity='0.75'></path>
+    <path d='M0,105 C55,95 95,130 115,170 L0,170 Z' fill='" & CorOnda2 & "' opacity='0.65'></path>
+  </svg>
+</div>
+"
+
+HTML cabecalho = 
+// =======================================================
+// 1. TEXTOS E CORES
+// =======================================================
+VAR SaudacaoTitulo = "Olá!"
+VAR SubtituloTexto = "Acompanhe a visão geral da operação"
+
+VAR CorTitulo      = "#0F172A"
+VAR CorSubtitulo   = "#1E293B"
+
+// =======================================================
+// 2. HTML + CSS DO CABEÇALHO
+// =======================================================
+RETURN
+"
+<style>
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    overflow: hidden;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  .header-box {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 6px 8px;
+    background: transparent;
+  }
+  .header-greeting {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 32px;
+    font-weight: 700;
+    color: " & CorTitulo & ";
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+  }
+  .header-wave {
+    font-size: 30px;
+    line-height: 1;
+  }
+  .header-subtitle {
+    font-size: 16px;
+    font-weight: 400;
+    color: " & CorSubtitulo & ";
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>
+
+<div class='header-box'>
+  <div class='header-greeting'>
+    <span>" & SaudacaoTitulo & "</span>
+    <span class='header-wave'>👋</span>
+  </div>
+  <div class='header-subtitle'>" & SubtituloTexto & "</div>
+</div>
+"
+
+HTML KPI cards = 
+// =======================================================
+// 1. CORES (Estilo verde-menta / esmeralda profissional)
+// =======================================================
+VAR CorIconeFundo = "#C8EFE4"   // Círculo verde-menta claro atrás do ícone
+VAR CorIconeLinha = "#064E3B"   // Verde-esmeralda bem escuro para os ícones
+VAR CorTitulo     = "#64748B"   // Título no topo
+VAR CorValor      = "#0F172A"   // Valor principal centralizado
+VAR CorComparacao = "#64748B"   // Texto "vs. ano anterior"
+VAR CorPositivo   = "#0F766E"   // Verde para variação positiva
+VAR CorNegativo   = "#DC2626"   // Vermelho para variação negativa
+VAR CorCardFundo  = "#FFFFFF"   // Fundo branco do card
+VAR CorDetalhe    = "#14B8A6"   // Detalhe sutil teal
+VAR CorBaseSuave  = "#E6F6F0"   // Base limpa em gradiente suave
+VAR CorDivisor    = "rgba(13, 148, 136, 0.14)"
+
+// =======================================================
+// 2. SUAS MEDIDAS (Substitua pelos nomes reais no modelo)
+// =======================================================
+VAR PedidosVal = FORMAT( [Pedidos], "#,##0" )
+VAR PedidosVar = [%Pedidos Ano Anterior]
+VAR PedidosTxt = "vs. ano anterior"
+
+VAR ReceitaVal = FORMAT( [Receita], "R$ #,##0.00" )
+VAR ReceitaVar = [%Receita Ano Anterior]
+VAR ReceitaTxt = "vs. ano anterior"
+
+VAR AtrasoVal  = FORMAT( [%Atraso], "0.0%" )
+VAR AtrasoVar  = [Variacao Atraso pp]
+VAR AtrasoTxt  = "p.p."
+
+VAR NotaVal    = FORMAT( [Nota Media], "0.00" )
+VAR NotaVar    = [%Nota Ano Anterior]
+VAR NotaTxt    = "vs. ano anterior"
+
+// =======================================================
+// 3. LÓGICA DE COR E SETAS AUTOMÁTICAS
+// =======================================================
+VAR CorPed     = IF( PedidosVar >= 0, CorPositivo, CorNegativo )
+VAR SetaPedNum = IF( PedidosVar >= 0, "▲ +", "▼ " ) & FORMAT( PedidosVar, "0.0%" )
+
+VAR CorRec     = IF( ReceitaVar >= 0, CorPositivo, CorNegativo )
+VAR SetaRecNum = IF( ReceitaVar >= 0, "▲ +", "▼ " ) & FORMAT( ReceitaVar, "0.0%" )
+
+VAR CorAtr     = IF( AtrasoVar >= 0, CorPositivo, CorNegativo )
+VAR SetaAtrNum = IF( AtrasoVar >= 0, "▼ +", "▲ " ) & FORMAT( AtrasoVar, "0.0" ) & " " & AtrasoTxt
+
+VAR CorNot     = IF( NotaVar >= 0, CorPositivo, CorNegativo )
+VAR SetaNotNum = IF( NotaVar >= 0, "▲ +", "▼ " ) & FORMAT( NotaVar, "0.00" )
+
+// =======================================================
+// 4. HTML + CSS DOS 4 CARDS (MAIS ALTO E REDISTRIBUÍDO)
+// =======================================================
+RETURN
+"
+<style>
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    overflow: hidden;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  .kpi-grid {
+    display: flex;
+    align-items: stretch;
+    gap: 16px;
+    width: 100%;
+    height: 100%;
+    padding: 6px;
+    background: transparent;
+  }
+  .kpi-card {
+    position: relative;
+    overflow: hidden;
+    flex: 1;
+    min-width: 0;
+    min-height: 185px;
+    background: linear-gradient(180deg, " & CorCardFundo & " 0%, " & CorCardFundo & " 68%, " & CorBaseSuave & " 100%);
+    border-radius: 18px;
+    padding: 18px 20px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+  }
+  /* Filete sutil no topo do card */
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, rgba(20, 184, 166, 0.25) 0%, " & CorDetalhe & " 50%, rgba(20, 184, 166, 0.25) 100%);
+    pointer-events: none;
+  }
+  /* 1. Topo: Ícone + Título */
+  .kpi-top {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .kpi-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: " & CorIconeFundo & ";
+    color: " & CorIconeLinha & ";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .kpi-title {
+    font-size: 18.5px;
+    font-weight: 600;
+    color: " & CorTitulo & ";
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* 2. Meio: Valor principal em destaque */
+  .kpi-center {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    flex: 1;
+    padding: 10px 0;
+  }
+  .kpi-value {
+    font-size: 32px;
+    font-weight: 700;
+    color: " & CorValor & ";
+    letter-spacing: -0.7px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  /* 3. Base: Comparação ancorada com linha sutil */
+  .kpi-footer {
+    position: relative;
+    z-index: 2;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    padding-top: 8px;
+    border-top: 1px solid " & CorDivisor & ";
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .kpi-comp {
+    color: " & CorComparacao & ";
+    font-weight: 500;
+  }
+</style>
+
+<div class='kpi-grid'>
+
+  <!-- CARD 1: PEDIDOS ENTREGUES -->
+  <div class='kpi-card'>
+    <div class='kpi-top'>
+      <div class='kpi-icon'>
+        <svg width='30' height='30' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'>
+          <path d='M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z'></path>
+          <polyline points='3.27 6.96 12 12.01 20.73 6.96'></polyline>
+          <line x1='12' y1='22.08' x2='12' y2='12'></line>
+        </svg>
+      </div>
+      <span class='kpi-title'>Pedidos Entregues</span>
+    </div>
+
+    <div class='kpi-center'>
+      <div class='kpi-value'>" & PedidosVal & "</div>
+    </div>
+
+    <div class='kpi-footer'>
+      <span style='color:" & CorPed & ";'>" & SetaPedNum & "</span>
+      <span class='kpi-comp'>" & PedidosTxt & "</span>
+    </div>
+  </div>
+
+  <!-- CARD 2: RECEITA -->
+  <div class='kpi-card'>
+    <div class='kpi-top'>
+      <div class='kpi-icon'>
+        <svg width='30' height='30' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'>
+          <circle cx='9' cy='21' r='1'></circle>
+          <circle cx='20' cy='21' r='1'></circle>
+          <path d='M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6'></path>
+        </svg>
+      </div>
+      <span class='kpi-title'>Receita</span>
+    </div>
+
+    <div class='kpi-center'>
+      <div class='kpi-value'>" & ReceitaVal & "</div>
+    </div>
+
+    <div class='kpi-footer'>
+      <span style='color:" & CorRec & ";'>" & SetaRecNum & "</span>
+      <span class='kpi-comp'>" & ReceitaTxt & "</span>
+    </div>
+  </div>
+
+  <!-- CARD 3: % ATRASO -->
+  <div class='kpi-card'>
+    <div class='kpi-top'>
+      <div class='kpi-icon'>
+        <svg width='30' height='30' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'>
+          <line x1='19' y1='5' x2='5' y2='19'></line>
+          <circle cx='6.5' cy='6.5' r='2.5'></circle>
+          <circle cx='17.5' cy='17.5' r='2.5'></circle>
+        </svg>
+      </div>
+      <span class='kpi-title'>% Atraso</span>
+    </div>
+
+    <div class='kpi-center'>
+      <div class='kpi-value'>" & AtrasoVal & "</div>
+    </div>
+
+    <div class='kpi-footer'>
+      <span style='color:" & CorAtr & ";'>" & SetaAtrNum & "</span>
+    </div>
+  </div>
+
+  <!-- CARD 4: NOTA MÉDIA -->
+  <div class='kpi-card'>
+    <div class='kpi-top'>
+      <div class='kpi-icon'>
+        <svg width='30' height='30' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'>
+          <polygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'></polygon>
+        </svg>
+      </div>
+      <span class='kpi-title'>Nota Média</span>
+    </div>
+
+    <div class='kpi-center'>
+      <div class='kpi-value'>" & NotaVal & "</div>
+    </div>
+
+    <div class='kpi-footer'>
+      <span style='color:" & CorNot & ";'>" & SetaNotNum & "</span>
+      <span class='kpi-comp'>" & NotaTxt & "</span>
+    </div>
+  </div>
+
+</div>
+"
+
